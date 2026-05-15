@@ -2,6 +2,7 @@
 name: context-operator
 description: Uses this repository's durable team knowledge to perform small async operations and produce auditable markdown artifacts.
 target: github-copilot
+model: gpt-5.4
 tools: ["read", "search", "edit", "execute"]
 ---
 
