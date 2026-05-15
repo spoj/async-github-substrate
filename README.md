@@ -1,35 +1,48 @@
 # async-github-substrate
 
-POC: a GitHub repo as the **context layer** for both sync and async agents.
+POC: a GitHub repo as a **context layer** for both sync and async agents.
 
-## Idea
+## Concept
 
-- `knowledge/` — durable team knowledge in markdown (org, data warehouse, runbooks).
-- **Sync use:** clone the repo, point any local coding agent at it. The repo is a portable "skill pack".
-- **Async use:** GitHub Actions runs an agent on demand. Humans talk to it via **Issues**.
-  - Open an issue tagged `agent`, or `@mention` the bot in a comment.
-  - The agent can call tools (POC tool: `httpbin_echo`; later: email, SQL, etc.).
-  - HITL: agent can ask clarifying questions in-thread; human replies; agent resumes.
+The repository itself is the durable context substrate:
 
-## Demo flow
+- `knowledge/` — long-lived team knowledge in markdown: people, data schemas, runbooks, business rules.
+- `.github/agents/context-operator.agent.md` — a native GitHub Copilot cloud-agent profile that tells the async agent how to use the repo.
+- `outbox/` — generated task artifacts for human review.
 
-1. Open issue with the `agent` label, body describes a task.
-2. Workflow fires → `agent/run.py` reads the issue thread + knowledge → calls Gemini in a tool loop.
-3. Agent either replies with the answer, or posts a question marked `<!-- agent:awaiting-human -->` and stops.
-4. Human comments → workflow re-fires → agent reads full thread (its prior state lives in the comments themselves) and continues.
+## Sync use
 
-## Layout
+Clone the repo and point a local coding agent at it. The repo acts like a portable team skill pack.
 
-```
-knowledge/        # team brain, markdown
-agent/run.py      # single-file agent (PEP 723, run via `uv run`)
-.github/workflows/agent.yml
-```
+Example questions:
 
-## Local sync use
+- Who owns the refund runbook?
+- Which warehouse tables should I query for settled transactions?
+- What is the escalation path for refunds over $10k?
 
-```bash
-uv run agent/run.py --local "who owns the refund runbook?"
-```
+## Async native GitHub use
 
-(Set `GEMINI_API_KEY` in env.)
+This POC uses **GitHub Copilot cloud agent**, not a custom LLM workflow.
+
+Flow:
+
+1. Human opens an Issue with a task.
+2. The issue is assigned to `copilot-swe-agent[bot]`, optionally with the custom agent `context-operator`.
+3. Copilot cloud agent works in the background.
+4. It reads `knowledge/`, optionally calls tools such as shell/curl, writes a markdown artifact under `outbox/`, and opens a PR.
+5. Human reviews/approves via the PR.
+
+## Demo task
+
+Ask Copilot to:
+
+1. Read `knowledge/runbooks/refund.md` and identify the refund owner.
+2. Call `https://httpbin.org/anything` with an echo payload.
+3. Write an auditable result to `outbox/`.
+4. Open a PR.
+
+This demonstrates the core idea without real email, SQL, or finance-system access.
+
+## Notes
+
+Native Copilot cloud agent is excellent for async GitHub-native work and PR review. For future issue-thread HITL, we may add a tiny bridge workflow that reassigns/starts Copilot tasks when humans comment, or use the agent tasks API directly.
